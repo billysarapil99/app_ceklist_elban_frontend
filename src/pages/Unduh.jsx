@@ -11,6 +11,7 @@ export default function Unduh() {
   const [dari, setDari] = useState(awalBulan());
   const [sampai, setSampai] = useState(hariIni());
   const [format, setFormat] = useState('formulir');
+  const [status, setStatus] = useState('semua');
   const [pemisah, setPemisah] = useState('koma');
   const [galat, setGalat] = useState('');
   const [memuat, setMemuat] = useState(false);
@@ -22,7 +23,7 @@ export default function Unduh() {
     try {
       const formulir = format === 'formulir';
       const res = await api.get(formulir ? '/export/formulir' : '/export/csv', {
-        params: formulir ? { dari, sampai } : { dari, sampai, pemisah },
+        params: formulir ? { dari, sampai, status } : { dari, sampai, status, pemisah },
         responseType: 'blob',
       });
       const url = URL.createObjectURL(res.data);
@@ -66,9 +67,16 @@ export default function Unduh() {
       </select>
       <p className="redup">
         {format === 'formulir'
-          ? 'Satu hari satu lembar, siap dicetak di kertas A4. Maksimal 31 hari.'
-          : 'Satu baris per alat per hari, cocok untuk diolah di spreadsheet.'}
+          ? 'Satu hari satu lembar, siap dicetak di kertas A4, lengkap dengan tanda tangan yang sudah disetujui. Maksimal 31 hari.'
+          : 'Satu baris per alat per hari, dengan kolom status persetujuan. Cocok untuk diolah di spreadsheet.'}
       </p>
+
+      <label htmlFor="status">Status persetujuan</label>
+      <select id="status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <option value="semua">Semua ceklist</option>
+        <option value="disetujui">Hanya yang sudah disetujui</option>
+        <option value="menunggu">Hanya yang menunggu persetujuan</option>
+      </select>
 
       <div className="baris">
         <div>

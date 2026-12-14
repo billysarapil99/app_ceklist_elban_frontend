@@ -2,31 +2,30 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 
-const jamSekarang = () => new Date().toTimeString().slice(0, 5);
+const hariIni = () =>
+  new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export default function FormCeklist() {
   const pindah = useNavigate();
 
   const [alat, setAlat] = useState([]);
-  const [mulai] = useState(jamSekarang);
-  const [pemberi, setPemberi] = useState('');
+  const [daftarPemberi, setDaftarPemberi] = useState([]);
+  const [tanggal, setTanggal] = useState('');
+  const [mulai, setMulai] = useState('');
+  const [selesai, setSelesai] = useState('');
+  const [pemberiId, setPemberiId] = useState('');
   const [petugas, setPetugas] = useState(['', '', '', '']);
   const [isian, setIsian] = useState({});
   const [galat, setGalat] = useState('');
   const [dicoba, setDicoba] = useState(false);
   const [mengirim, setMengirim] = useState(false);
 
-  const tanggalPanjang = new Date().toLocaleDateString('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-
   useEffect(() => {
-    api
-      .get('/peralatan')
-      .then(({ data }) => setAlat(data))
+    Promise.all([api.get('/peralatan'), api.get('/pemberi')])
+      .then(([a, p]) => {
+        setAlat(a.data);
+        setDaftarPemberi(p.data);
+      })
       .catch((err) => {
         if (err.response?.status === 401) {
           localStorage.clear();
@@ -62,7 +61,9 @@ export default function FormCeklist() {
     const daftarPetugas = petugas.map((n) => n.trim()).filter(Boolean);
 
     if (alat.length === 0) return setGalat('Daftar peralatan belum termuat');
-    if (!pemberi.trim()) return setGalat('Nama pemberi perintah kerja wajib diisi');
+    if (!tanggal) return setGalat('Tanggal pelaksanaan wajib diisi');
+    if (!mulai || !selesai) return setGalat('Waktu mulai dan waktu selesai wajib diisi');
+    if (!pemberiId) return setGalat('Pilih pemberi perintah kerja');
     if (daftarPetugas.length < 1) return setGalat('Isi minimal 1 nama petugas pelaksana');
 
     const belum = alat.find((a) => !isian[a.id]?.kondisi);
@@ -83,8 +84,10 @@ export default function FormCeklist() {
     setMengirim(true);
     try {
       await api.post('/ceklist', {
+        tanggal,
         waktu_mulai: mulai,
-        pemberi_perintah: pemberi.trim(),
+        waktu_selesai: selesai,
+        pemberi_id: Number(pemberiId),
         petugas: daftarPetugas,
         detail: alat.map((a) => ({
           peralatan_id: a.id,
@@ -92,7 +95,7 @@ export default function FormCeklist() {
           keterangan: isian[a.id].keterangan || '',
         })),
       });
-      pindah('/', { state: { pesan: 'Ceklist berhasil disimpan' } });
+      pindah('/', { state: { pesan: 'Ceklist tersimpan dan menunggu persetujuan' } });
     } catch (err) {
       if (err.response?.status === 401) {
         localStorage.clear();
@@ -111,14 +114,38 @@ export default function FormCeklist() {
       <p className="redup">Peralatan non keamanan penerbangan</p>
 
       <section className="panel">
-        <div className="info-waktu">
-          <strong>Tanggal dan waktu terisi otomatis</strong>
-          <span>Tanggal pelaksanaan: {tanggalPanjang}</span>
-          <span>Waktu mulai: {mulai}. Waktu selesai tercatat saat ceklist disimpan.</span>
+        <label htmlFor="tanggal">Tanggal pelaksanaan</label>
+        <input
+          id="tanggal"
+          type="date"
+          max={hariIni()}
+          value={tanggal}
+          onChange={(e) => setTanggal(e.target.value)}
+        />
+
+        <div className="baris">
+          <div>
+            <label htmlFor="mulai">Waktu mulai</label>
+            <input id="mulai" type="time" value={mulai} onChange={(e) => setMulai(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="selesai">Waktu selesai</label>
+            <input id="selesai" type="time" value={selesai} onChange={(e) => setSelesai(e.target.value)} />
+          </div>
         </div>
 
         <label htmlFor="pemberi">Pemberi perintah kerja</label>
-        <input id="pemberi" value={pemberi} onChange={(e) => setPemberi(e.target.value)} />
+        <select id="pemberi" value={pemberiId} onChange={(e) => setPemberiId(e.target.value)}>
+          <option value="">Pilih pemberi perintah kerja</option>
+          {daftarPemberi.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nama}
+            </option>
+          ))}
+        </select>
+        {daftarPemberi.length === 0 && (
+          <p className="redup">Belum ada akun pemberi perintah kerja. Minta admin membuatnya.</p>
+        )}
 
         <label htmlFor="petugas-0">Petugas pelaksana (isi 1 sampai 4 nama)</label>
         <div className="dua">
