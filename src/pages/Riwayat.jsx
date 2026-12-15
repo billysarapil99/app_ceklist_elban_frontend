@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import Rangka from '../components/Rangka';
+import Kosong from '../components/Kosong';
 import { tanggalPanjang, jam } from '../services/format';
 
 export default function Riwayat() {
@@ -8,6 +10,7 @@ export default function Riwayat() {
   const [params, setParams] = useSearchParams();
   const saya = JSON.parse(localStorage.getItem('pengguna') || '{}');
   const pemberi = saya.peran === 'pembimbing';
+  const bolehIsi = saya.peran === 'operator';
 
   const tab = params.get('tab') || 'semua';
   const [dari, setDari] = useState('');
@@ -16,6 +19,7 @@ export default function Riwayat() {
   const [ringkasan, setRingkasan] = useState({ menunggu: 0, disetujui: 0, menunggu_saya: 0 });
   const [galat, setGalat] = useState('');
   const [memuat, setMemuat] = useState(true);
+  const [percobaan, setPercobaan] = useState(0);
 
   function sesiHabis(err) {
     if (err.response?.status === 401) {
@@ -31,7 +35,7 @@ export default function Riwayat() {
       .get('/ceklist-ringkasan')
       .then(({ data: r }) => setRingkasan(r))
       .catch((err) => sesiHabis(err));
-  }, []);
+  }, [percobaan]);
 
   useEffect(() => {
     const query = {};
@@ -49,10 +53,10 @@ export default function Riwayat() {
       .get('/ceklist', { params: query })
       .then(({ data: d }) => setData(d))
       .catch((err) => {
-        if (!sesiHabis(err)) setGalat(err.response?.data?.pesan || 'Gagal memuat riwayat');
+        if (!sesiHabis(err)) setGalat(err.response?.data?.pesan || 'Riwayat tidak bisa dimuat.');
       })
       .finally(() => setMemuat(false));
-  }, [tab, dari, sampai]);
+  }, [tab, dari, sampai, percobaan]);
 
   const tabs = [
     ...(pemberi ? [{ id: 'saya', teks: 'Untuk saya', n: ringkasan.menunggu_saya }] : []),
@@ -60,6 +64,14 @@ export default function Riwayat() {
     { id: 'menunggu', teks: 'Menunggu', n: ringkasan.menunggu },
     { id: 'disetujui', teks: 'Disetujui', n: ringkasan.disetujui },
   ];
+
+  const adaPenyaring = tab !== 'semua' || dari || sampai;
+
+  function resetPenyaring() {
+    setParams({});
+    setDari('');
+    setSampai('');
+  }
 
   return (
     <>
@@ -92,39 +104,69 @@ export default function Riwayat() {
         </div>
       </div>
 
-      {galat && <div className="galat">{galat}</div>}
-      {memuat && <p className="redup">Memuat...</p>}
-      {!memuat && !galat && data.length === 0 && (
-        <p className="redup">Belum ada ceklist pada pilihan ini.</p>
+      {galat && (
+        <div className="galat">
+          {galat}
+          <div>
+            <button type="button" className="tombol sekunder kecil" onClick={() => setPercobaan((n) => n + 1)}>
+              Coba lagi
+            </button>
+          </div>
+        </div>
       )}
 
-      {data.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          className={`riwayat-item ${c.status}`}
-          onClick={() => pindah(`/ceklist/${c.id}`)}
-        >
-          <span className="riwayat-judul">{tanggalPanjang(c.tanggal)}</span>
-          <span className="riwayat-info">
-            Waktu {jam(c.waktu_mulai)} sampai {jam(c.waktu_selesai)}. Pemberi perintah: {c.pemberi_perintah}.
-          </span>
-          <span className="riwayat-hitung">
-            <span className="hitung-ok">{c.jumlah_normal} normal</span>
-            <span className={c.jumlah_tidak_normal > 0 ? 'hitung-tidak' : ''}>
-              {c.jumlah_tidak_normal} tidak normal
+      {memuat && <Rangka jumlah={4} />}
+
+      {!memuat && !galat && data.length === 0 && (
+        <Kosong
+          judul={adaPenyaring ? 'Tidak ada ceklist pada pilihan ini' : 'Belum ada ceklist'}
+          teks={
+            adaPenyaring
+              ? 'Ubah status atau rentang tanggal, atau tampilkan semuanya.'
+              : 'Ceklist yang sudah diisi akan muncul di sini.'
+          }
+          aksi={
+            adaPenyaring ? (
+              <button type="button" className="tombol sekunder" onClick={resetPenyaring}>
+                Tampilkan semua
+              </button>
+            ) : bolehIsi ? (
+              <button type="button" className="tombol" onClick={() => pindah('/ceklist/baru')}>
+                Isi ceklist
+              </button>
+            ) : null
+          }
+        />
+      )}
+
+      {!memuat &&
+        data.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={`riwayat-item ${c.status}`}
+            onClick={() => pindah(`/ceklist/${c.id}`)}
+          >
+            <span className="riwayat-judul">{tanggalPanjang(c.tanggal)}</span>
+            <span className="riwayat-info">
+              Waktu {jam(c.waktu_mulai)} sampai {jam(c.waktu_selesai)}. Pemberi perintah: {c.pemberi_perintah}.
             </span>
-          </span>
-          <span>
-            <span className={`lencana ${c.status}`}>
-              {c.status === 'disetujui' ? 'Disetujui' : 'Menunggu persetujuan'}
+            <span className="riwayat-hitung">
+              <span className="hitung-ok">{c.jumlah_normal} normal</span>
+              <span className={c.jumlah_tidak_normal > 0 ? 'hitung-tidak' : ''}>
+                {c.jumlah_tidak_normal} tidak normal
+              </span>
             </span>
-            {c.status === 'disetujui' && c.disetujui_pada_teks && (
-              <span className="riwayat-info"> {c.disetujui_pada_teks}</span>
-            )}
-          </span>
-        </button>
-      ))}
+            <span>
+              <span className={`lencana ${c.status}`}>
+                {c.status === 'disetujui' ? 'Disetujui' : 'Menunggu persetujuan'}
+              </span>
+              {c.status === 'disetujui' && c.disetujui_pada_teks && (
+                <span className="riwayat-info"> {c.disetujui_pada_teks}</span>
+              )}
+            </span>
+          </button>
+        ))}
 
       <div className="tumpuk">
         <button type="button" className="tombol sekunder" onClick={() => pindah('/')}>

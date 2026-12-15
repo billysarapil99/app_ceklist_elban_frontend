@@ -6,11 +6,17 @@ const hariIni = () =>
   new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const awalBulan = () => hariIni().slice(0, 8) + '01';
 
+const KETERANGAN = {
+  formulir: 'Satu hari satu lembar, siap dicetak di kertas A4, lengkap dengan tanda tangan. Maksimal 31 hari.',
+  pdf: 'Formulir seperti kertas dalam bentuk PDF, mudah dibagikan dan dicetak, lengkap dengan tanda tangan. Maksimal 31 hari.',
+  csv: 'Satu baris per alat per hari, dengan kolom status persetujuan. Cocok untuk diolah di spreadsheet.',
+};
+
 export default function Unduh() {
   const pindah = useNavigate();
   const [dari, setDari] = useState(awalBulan());
   const [sampai, setSampai] = useState(hariIni());
-  const [format, setFormat] = useState('formulir');
+  const [format, setFormat] = useState('pdf');
   const [status, setStatus] = useState('semua');
   const [pemisah, setPemisah] = useState('koma');
   const [galat, setGalat] = useState('');
@@ -21,17 +27,21 @@ export default function Unduh() {
     setGalat('');
     setMemuat(true);
     try {
-      const formulir = format === 'formulir';
-      const res = await api.get(formulir ? '/export/formulir' : '/export/csv', {
-        params: formulir ? { dari, sampai, status } : { dari, sampai, status, pemisah },
+      const csv = format === 'csv';
+      const alamat = format === 'formulir' ? '/export/formulir' : format === 'pdf' ? '/export/pdf' : '/export/csv';
+      const ekstensi = format === 'formulir' ? 'xlsx' : format === 'pdf' ? 'pdf' : 'csv';
+      const namaBerkas = csv
+        ? `ceklist_${dari}_sd_${sampai}.csv`
+        : `formulir_ceklist_${dari}_sd_${sampai}.${ekstensi}`;
+
+      const res = await api.get(alamat, {
+        params: csv ? { dari, sampai, status, pemisah } : { dari, sampai, status },
         responseType: 'blob',
       });
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = formulir
-        ? `formulir_ceklist_${dari}_sd_${sampai}.xlsx`
-        : `ceklist_${dari}_sd_${sampai}.csv`;
+      a.download = namaBerkas;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -62,14 +72,11 @@ export default function Unduh() {
 
       <label htmlFor="format">Format file</label>
       <select id="format" value={format} onChange={(e) => setFormat(e.target.value)}>
+        <option value="pdf">Formulir PDF (.pdf), siap cetak dan dibagikan</option>
         <option value="formulir">Formulir Excel (.xlsx), seperti kertas</option>
         <option value="csv">Data mentah (.csv)</option>
       </select>
-      <p className="redup">
-        {format === 'formulir'
-          ? 'Satu hari satu lembar, siap dicetak di kertas A4, lengkap dengan tanda tangan yang sudah disetujui. Maksimal 31 hari.'
-          : 'Satu baris per alat per hari, dengan kolom status persetujuan. Cocok untuk diolah di spreadsheet.'}
-      </p>
+      <p className="redup">{KETERANGAN[format]}</p>
 
       <label htmlFor="status">Status persetujuan</label>
       <select id="status" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -102,7 +109,7 @@ export default function Unduh() {
       {galat && <div className="galat">{galat}</div>}
 
       <div className="tumpuk">
-        <button className="tombol" disabled={memuat}>
+        <button className="tombol" disabled={memuat} aria-busy={memuat}>
           {memuat ? 'Menyiapkan...' : 'Unduh file'}
         </button>
         <button type="button" className="tombol sekunder" onClick={() => pindah('/')}>

@@ -28,7 +28,8 @@ export default function Detail() {
     }
   }, [id]);
 
-  useEffect(() => {
+    useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     muat();
   }, [muat]);
 

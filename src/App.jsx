@@ -7,10 +7,17 @@ import Riwayat from './pages/Riwayat';
 import Detail from './pages/Detail';
 import TandaTangan from './pages/TandaTangan';
 import Unduh from './pages/Unduh';
+import Kelola from './pages/Kelola';
+import Log from './pages/Log';
 
 function Dilindungi({ children }) {
   if (!localStorage.getItem('token')) return <Navigate to="/login" replace />;
   return <Layout>{children}</Layout>;
+}
+
+function HanyaPeran({ peran, children }) {
+  const pengguna = JSON.parse(localStorage.getItem('pengguna') || '{}');
+  return pengguna.peran === peran ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -19,11 +26,40 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<Dilindungi><Beranda /></Dilindungi>} />
-        <Route path="/ceklist/baru" element={<Dilindungi><FormCeklist /></Dilindungi>} />
+        <Route
+          path="/ceklist/baru"
+          element={
+            <Dilindungi>
+              <HanyaPeran peran="operator">
+                <FormCeklist />
+              </HanyaPeran>
+            </Dilindungi>
+          }
+        />
         <Route path="/ceklist/:id" element={<Dilindungi><Detail /></Dilindungi>} />
         <Route path="/riwayat" element={<Dilindungi><Riwayat /></Dilindungi>} />
         <Route path="/tanda-tangan" element={<Dilindungi><TandaTangan /></Dilindungi>} />
         <Route path="/unduh" element={<Dilindungi><Unduh /></Dilindungi>} />
+        <Route
+          path="/kelola"
+          element={
+            <Dilindungi>
+              <HanyaPeran peran="admin">
+                <Kelola />
+              </HanyaPeran>
+            </Dilindungi>
+          }
+        />
+        <Route
+          path="/log"
+          element={
+            <Dilindungi>
+              <HanyaPeran peran="admin">
+                <Log />
+              </HanyaPeran>
+            </Dilindungi>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
