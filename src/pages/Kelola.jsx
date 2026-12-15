@@ -2,17 +2,19 @@ import { useSearchParams } from 'react-router-dom';
 import KelolaPetugas from './KelolaPetugas';
 import KelolaPemberi from './KelolaPemberi';
 import KelolaPeralatan from './KelolaPeralatan';
+import KelolaOperator from './KelolaOperator';
 
 export default function Kelola() {
   const [params, setParams] = useSearchParams();
   const t = params.get('tab');
-  const tab = t === 'pemberi' || t === 'peralatan' ? t : 'petugas';
+  const tab = ['pemberi', 'peralatan', 'operator'].includes(t) ? t : 'petugas';
 
   return (
     <>
       <h1>Kelola data</h1>
       <p className="redup">
-        Daftar petugas pelaksana, pemberi perintah kerja, dan peralatan yang dicek.
+        Daftar petugas pelaksana, pemberi perintah kerja, peralatan yang dicek,
+        dan akun operator.
       </p>
 
       <div className="tab-baris" role="group" aria-label="Jenis data">
@@ -40,11 +42,20 @@ export default function Kelola() {
         >
           Peralatan
         </button>
+        <button
+          type="button"
+          className="tab"
+          aria-pressed={tab === 'operator'}
+          onClick={() => setParams({ tab: 'operator' })}
+        >
+          Akun operator
+        </button>
       </div>
 
       {tab === 'petugas' && <KelolaPetugas />}
       {tab === 'pemberi' && <KelolaPemberi />}
       {tab === 'peralatan' && <KelolaPeralatan />}
+      {tab === 'operator' && <KelolaOperator />}
     </>
   );
 }
