@@ -9,6 +9,8 @@ import TandaTangan from './pages/TandaTangan';
 import Unduh from './pages/Unduh';
 import Kelola from './pages/Kelola';
 import Log from './pages/Log';
+import GantiPassword from './pages/GantiPassword';
+import PinPersetujuan from './pages/PinPersetujuan';
 
 function Dilindungi({ children }) {
   if (!localStorage.getItem('token')) return <Navigate to="/login" replace />;
@@ -40,6 +42,20 @@ export default function App() {
         <Route path="/riwayat" element={<Dilindungi><Riwayat /></Dilindungi>} />
         <Route path="/tanda-tangan" element={<Dilindungi><TandaTangan /></Dilindungi>} />
         <Route path="/unduh" element={<Dilindungi><Unduh /></Dilindungi>} />
+        <Route
+          path="/akun/password"
+          element={<Dilindungi><GantiPassword /></Dilindungi>}
+        />
+        <Route
+          path="/akun/pin"
+          element={
+            <Dilindungi>
+              <HanyaPeran peran="pembimbing">
+                <PinPersetujuan />
+              </HanyaPeran>
+            </Dilindungi>
+          }
+        />
         <Route
           path="/kelola"
           element={

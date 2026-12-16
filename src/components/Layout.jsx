@@ -21,9 +21,18 @@ export default function Layout({ children }) {
       aktif: pathname.startsWith('/riwayat') || /^\/ceklist\/\d+/.test(pathname),
     },
     ...(pemberi
-      ? [{ ke: '/tanda-tangan', teks: 'Tanda tangan', ikon: 'ttd', aktif: pathname === '/tanda-tangan' }]
+      ? [
+          { ke: '/tanda-tangan', teks: 'Tanda tangan', ikon: 'ttd', aktif: pathname === '/tanda-tangan' },
+          { ke: '/akun/pin', teks: 'PIN persetujuan', ikon: 'ttd', aktif: pathname === '/akun/pin' },
+        ]
       : []),
     { ke: '/unduh', teks: 'Unduh', ikon: 'unduh', aktif: pathname === '/unduh' },
+    {
+      ke: '/akun/password',
+      teks: 'Ganti password',
+      ikon: 'pengguna',
+      aktif: pathname === '/akun/password',
+    },
     ...(admin
       ? [
           { ke: '/kelola', teks: 'Kelola data', ikon: 'pengguna', aktif: pathname.startsWith('/kelola') },

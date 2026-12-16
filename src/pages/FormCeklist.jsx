@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { tanggalPanjang } from '../services/format';
+import { siapkanFoto } from '../services/foto';
 
 const hariIni = () =>
   new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -32,6 +33,25 @@ export default function FormCeklist() {
   const [dicoba, setDicoba] = useState(false);
   const [tinjau, setTinjau] = useState(false);
   const [mengirim, setMengirim] = useState(false);
+  const [foto, setFoto] = useState({});
+  const [galatFoto, setGalatFoto] = useState('');
+  const [memprosesFoto, setMemprosesFoto] = useState(false);
+  const [progres, setProgres] = useState('');
+  const kameraRef = useRef(null);
+  const galeriRef = useRef(null);
+  const targetRef = useRef(null);
+  const fotoRef = useRef({});
+
+  useEffect(() => {
+    fotoRef.current = foto;
+  }, [foto]);
+
+  useEffect(
+    () => () => {
+      Object.values(fotoRef.current).forEach((f) => URL.revokeObjectURL(f.url));
+    },
+    []
+  );
 
   useEffect(() => {
     Promise.all([api.get('/peralatan'), api.get('/pemberi'), api.get('/petugas')])
@@ -61,6 +81,42 @@ export default function FormCeklist() {
     setIsian((lama) => ({ ...lama, [id]: { ...lama[id], ...perubahan } }));
   }
 
+  function ambilFoto(a, jenis) {
+    targetRef.current = a;
+    (jenis === 'kamera' ? kameraRef : galeriRef).current?.click();
+  }
+
+  async function pilihFoto(e, sumber) {
+    const berkas = e.target.files && e.target.files[0];
+    e.target.value = '';
+    const a = targetRef.current;
+    if (!berkas || !a) return;
+    setGalatFoto('');
+    setMemprosesFoto(true);
+    try {
+      const label = `No. ${a.no_urut} - ${a.nama} - ${a.lokasi}`;
+      const blob = await siapkanFoto(berkas, sumber, label);
+      const lama = fotoRef.current[a.id];
+      if (lama) URL.revokeObjectURL(lama.url);
+      const baru = { blob, sumber, url: URL.createObjectURL(blob) };
+      setFoto((prev) => ({ ...prev, [a.id]: baru }));
+    } catch (err) {
+      setGalatFoto(err.message || 'Gagal memproses foto');
+    } finally {
+      setMemprosesFoto(false);
+    }
+  }
+
+  function hapusFoto(id) {
+    const lama = fotoRef.current[id];
+    if (lama) URL.revokeObjectURL(lama.url);
+    setFoto((prev) => {
+      const baru = { ...prev };
+      delete baru[id];
+      return baru;
+    });
+  }
+
   function gantiPetugas(urutan, nilai) {
     setPetugasId((lama) => lama.map((n, i) => (i === urutan ? nilai : n)));
   }
@@ -70,7 +126,7 @@ export default function FormCeklist() {
   }
 
   function keBelum() {
-    const belum = alat.find((a) => !isian[a.id]?.kondisi);
+    const belum = alat.find((a) => !isian[a.id]?.kondisi) || alat.find((a) => !foto[a.id]);
     if (belum) tampilkan(belum);
   }
 
@@ -99,6 +155,7 @@ export default function FormCeklist() {
   const jumlahTidak = tidakNormal.length;
   const persen = alat.length ? Math.round((terisi / alat.length) * 100) : 0;
   const lengkap = alat.length > 0 && terisi === alat.length;
+  const jumlahFoto = Object.keys(foto).length;
 
   const namaPemberi = daftarPemberi.find((p) => String(p.id) === String(pemberiId))?.nama || '';
   const namaPetugas = petugasId
@@ -130,6 +187,14 @@ export default function FormCeklist() {
       return setGalat(`Keterangan wajib diisi untuk nomor ${kosong.no_urut} (${kosong.nama})`);
     }
 
+    const tanpaFoto = alat.find((a) => !foto[a.id]);
+    if (tanpaFoto) {
+      tampilkan(tanpaFoto);
+      return setGalat(
+        `Foto wajib untuk semua alat. Masih ${alat.length - jumlahFoto} alat tanpa foto. Mulai dari nomor ${tanpaFoto.no_urut}.`
+      );
+    }
+
     if (typeof dialogRef.current?.showModal !== 'function') {
       kirim();
       return undefined;
@@ -142,7 +207,7 @@ export default function FormCeklist() {
     setGalatKirim('');
     setMengirim(true);
     try {
-      await api.post('/ceklist', {
+      const { data: hasil } = await api.post('/ceklist', {
         tanggal,
         waktu_mulai: mulai,
         waktu_selesai: selesai,
@@ -154,7 +219,29 @@ export default function FormCeklist() {
           keterangan: isian[a.id].keterangan || '',
         })),
       });
-      pindah('/', { state: { pesan: 'Ceklist tersimpan dan menunggu persetujuan' } });
+      let gagal = 0;
+      let nomorFoto = 0;
+      for (const a of alat) {
+        const f = foto[a.id];
+        if (!f) continue;
+        nomorFoto += 1;
+        setProgres(`Mengunggah foto ${nomorFoto} dari ${jumlahFoto}...`);
+        try {
+          await api.put(`/ceklist/${hasil.id}/foto-alat/${a.id}?sumber=${f.sumber}`, f.blob, {
+            headers: { 'Content-Type': 'image/jpeg' },
+          });
+        } catch {
+          gagal += 1;
+        }
+      }
+      pindah('/', {
+        state: {
+          pesan:
+            gagal > 0
+              ? `Ceklist tersimpan, tetapi ${gagal} foto gagal diunggah. Tambahkan lewat halaman detail ceklist.`
+              : 'Ceklist tersimpan dan menunggu persetujuan',
+        },
+      });
     } catch (err) {
       if (err.response?.status === 401) {
         localStorage.clear();
@@ -166,6 +253,7 @@ export default function FormCeklist() {
       setGalat(pesan);
     } finally {
       setMengirim(false);
+      setProgres('');
     }
   }
 
@@ -174,6 +262,9 @@ export default function FormCeklist() {
       <form onSubmit={siapSimpan} noValidate>
         <h1>Ceklist harian</h1>
         <p className="redup">Peralatan non keamanan penerbangan</p>
+        <p className="redup">
+          Foto wajib untuk semua alat. Foto dihapus otomatis setelah 10 hari.
+        </p>
 
         <section className="panel">
           <h2>Waktu pelaksanaan</h2>
@@ -312,13 +403,15 @@ export default function FormCeklist() {
             <div className={`papan-batang ${lengkap ? 'lengkap' : ''}`}>
               <i style={{ width: `${persen}%` }} />
             </div>
-            {!lengkap && alat.length > 0 && (
+            {(!lengkap || jumlahFoto < alat.length) && alat.length > 0 && (
               <button type="button" className="papan-lompat" onClick={keBelum}>
                 Lompat ke alat yang belum diisi
               </button>
             )}
           </div>
           {galat && <div className="galat papan-galat">{galat}</div>}
+          {galatFoto && <div className="galat papan-galat">{galatFoto}</div>}
+          {memprosesFoto && <div className="redup">Memproses foto...</div>}
         </div>
 
         {alat.map((a) => {
@@ -350,6 +443,53 @@ export default function FormCeklist() {
                   Tidak normal
                 </button>
               </div>
+              <div className="alat-ket">
+                {foto[a.id] && (
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 6 }}>
+                    <img
+                      src={foto[a.id].url}
+                      alt={`Foto alat nomor ${a.no_urut}`}
+                      style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 6 }}
+                    />
+                    <span className="redup" style={{ fontSize: 13 }}>
+                      Foto terlampir
+                    </span>
+                  </div>
+                )}
+                {dicoba && !foto[a.id] && (
+                  <p className="pesan-salah" role="alert">
+                    Foto wajib diambil untuk alat ini.
+                  </p>
+                )}
+                <div className="tumpuk">
+                  <button
+                    type="button"
+                    className="tombol kecil"
+                    disabled={memprosesFoto || mengirim}
+                    onClick={() => ambilFoto(a, 'kamera')}
+                  >
+                    {foto[a.id] ? 'Foto ulang' : 'Ambil foto'}
+                  </button>
+                  <button
+                    type="button"
+                    className="tombol sekunder kecil"
+                    disabled={memprosesFoto || mengirim}
+                    onClick={() => ambilFoto(a, 'galeri')}
+                  >
+                    Galeri
+                  </button>
+                  {foto[a.id] && (
+                    <button
+                      type="button"
+                      className="tombol bahaya kecil"
+                      disabled={mengirim}
+                      onClick={() => hapusFoto(a.id)}
+                    >
+                      Hapus foto
+                    </button>
+                  )}
+                </div>
+              </div>
               {d.kondisi === 'tidak_normal' && (
                 <div className="alat-ket">
                   <label htmlFor={`ket-${a.id}`}>Keterangan (wajib)</label>
@@ -366,10 +506,26 @@ export default function FormCeklist() {
           );
         })}
 
+        <input
+          ref={kameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={(e) => pilihFoto(e, 'kamera')}
+        />
+        <input
+          ref={galeriRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => pilihFoto(e, 'galeri')}
+        />
+
         <div className="bar-aksi">
           <div className="bar-aksi-isi">
             <div className="bar-aksi-info">
-              <strong>{terisi}</strong> dari {alat.length} terisi
+              <strong>{terisi}</strong> dari {alat.length} terisi, foto {jumlahFoto}/{alat.length}
             </div>
             <button type="button" className="tombol sekunder" onClick={() => pindah('/')}>
               Batal
@@ -400,6 +556,8 @@ export default function FormCeklist() {
             <dd>{namaPemberi}</dd>
             <dt>Petugas</dt>
             <dd>{namaPetugas.join(', ')}</dd>
+            <dt>Foto alat</dt>
+            <dd>{jumlahFoto} foto</dd>
           </dl>
 
           <div className="tinjau-hitung">
@@ -431,7 +589,7 @@ export default function FormCeklist() {
             Periksa lagi
           </button>
           <button type="button" className="tombol" disabled={mengirim} aria-busy={mengirim} onClick={kirim}>
-            {mengirim ? 'Menyimpan...' : 'Simpan ceklist'}
+            {mengirim ? progres || 'Menyimpan...' : 'Simpan ceklist'}
           </button>
         </div>
       </dialog>

@@ -2,16 +2,32 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import { tanggalPanjang, jam } from '../services/format';
+import Dokumentasi from './Dokumentasi';
+import FotoAlat from '../components/FotoAlat';
 
 export default function Detail() {
   const { id } = useParams();
   const pindah = useNavigate();
+  const pengguna = JSON.parse(localStorage.getItem('pengguna') || '{}');
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState('');
   const [galatSetuju, setGalatSetuju] = useState('');
-  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [menyetujui, setMenyetujui] = useState(false);
   const [hanyaTidak, setHanyaTidak] = useState(false);
+  const [fotoAlat, setFotoAlat] = useState([]);
+
+  const muatFoto = useCallback(() => {
+    api
+      .get(`/ceklist/${id}/foto-alat`)
+      .then((r) => setFotoAlat(r.data))
+      .catch(() => {});
+  }, [id]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    muatFoto();
+  }, [muatFoto]);
 
   const muat = useCallback(async () => {
     try {
@@ -28,7 +44,7 @@ export default function Detail() {
     }
   }, [id]);
 
-    useEffect(() => {
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     muat();
   }, [muat]);
@@ -38,8 +54,8 @@ export default function Detail() {
     setGalatSetuju('');
     setMenyetujui(true);
     try {
-      await api.post(`/ceklist/${id}/setujui`, { password });
-      setPassword('');
+      await api.post(`/ceklist/${id}/setujui`, { pin });
+      setPin('');
       await muat();
     } catch (err) {
       if (err.response?.status === 401) {
@@ -71,6 +87,8 @@ export default function Detail() {
   const jumlahNormal = data.detail.filter((d) => d.kondisi === 'normal').length;
   const jumlahTidak = data.detail.length - jumlahNormal;
   const tampil = hanyaTidak ? data.detail.filter((d) => d.kondisi === 'tidak_normal') : data.detail;
+  const bisaTambahFoto = pengguna.peran === 'operator' && !disetujui;
+  const bisaHapusFoto = bisaTambahFoto || pengguna.peran === 'admin';
 
   return (
     <>
@@ -116,27 +134,44 @@ export default function Detail() {
               </div>
             )}
           </>
+        ) : data.bisa_disetujui && !data.ada_pin ? (
+          <>
+            <p>
+              Anda belum membuat PIN persetujuan. Buat PIN 6 angka dulu, lalu kembali ke halaman ini
+              untuk menyetujui.
+            </p>
+            <div className="tumpuk">
+              <Link to="/akun/pin" className="tombol">
+                Buat PIN persetujuan
+              </Link>
+            </div>
+          </>
         ) : data.bisa_disetujui ? (
           <form onSubmit={setujui}>
             <p>
-              Periksa isi ceklist di bawah. Kalau sudah sesuai, masukkan kata sandi Anda untuk menyetujui.
-              Tanda tangan Anda akan dibubuhkan otomatis.
+              Periksa isi ceklist di bawah. Kalau sudah sesuai, masukkan PIN persetujuan Anda untuk
+              menyetujui. Tanda tangan Anda akan dibubuhkan otomatis.
             </p>
-            <label htmlFor="kata-sandi">Kata sandi Anda</label>
+            <label htmlFor="pin-setuju">PIN persetujuan (6 angka)</label>
             <input
-              id="kata-sandi"
+              id="pin-setuju"
               type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={6}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
             />
             {galatSetuju && <div className="galat">{galatSetuju}</div>}
             <div className="tumpuk">
-              <button className="tombol" disabled={menyetujui || !password}>
+              <button className="tombol" disabled={menyetujui || pin.length !== 6}>
                 {menyetujui ? 'Menyetujui...' : 'Setujui ceklist ini'}
               </button>
               <Link to="/tanda-tangan" className="tombol sekunder">
                 Atur tanda tangan saya
+              </Link>
+              <Link to="/akun/pin" className="tombol sekunder">
+                Ganti PIN
               </Link>
             </div>
           </form>
@@ -144,6 +179,12 @@ export default function Detail() {
           <p>Menunggu persetujuan dari {data.pemberi_perintah}.</p>
         )}
       </section>
+
+      <Dokumentasi
+        ceklistId={data.id}
+        bisaTambah={bisaTambahFoto}
+        bisaHapus={bisaHapusFoto}
+      />
 
       <h3>Daftar peralatan ({data.detail.length})</h3>
       <label className="centang">
@@ -162,6 +203,14 @@ export default function Detail() {
             </div>
             <div className={`kondisi ${normal ? 'ok' : 'tidak'}`}>{normal ? 'Normal' : 'Tidak normal'}</div>
             {d.keterangan && <div className="baca-ket">{d.keterangan}</div>}
+            <FotoAlat
+              ceklistId={data.id}
+              alat={d}
+              foto={fotoAlat.find((f) => f.peralatan_id === d.peralatan_id) || null}
+              bisaUbah={bisaTambahFoto}
+              bisaHapus={bisaHapusFoto}
+              onUbah={muatFoto}
+            />
           </article>
         );
       })}

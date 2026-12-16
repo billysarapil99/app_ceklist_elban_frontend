@@ -10,6 +10,7 @@ const KETERANGAN = {
   formulir: 'Satu hari satu lembar, siap dicetak di kertas A4, lengkap dengan tanda tangan. Maksimal 31 hari.',
   pdf: 'Formulir seperti kertas dalam bentuk PDF, mudah dibagikan dan dicetak, lengkap dengan tanda tangan. Maksimal 31 hari.',
   csv: 'Satu baris per alat per hari, dengan kolom status persetujuan. Cocok untuk diolah di spreadsheet.',
+  foto: 'Satu PDF berisi tabel nama peralatan dan fotonya, dikelompokkan per tanggal. Maksimal 31 hari. Foto dihapus otomatis setelah 10 hari.',
 };
 
 export default function Unduh() {
@@ -28,14 +29,26 @@ export default function Unduh() {
     setMemuat(true);
     try {
       const csv = format === 'csv';
-      const alamat = format === 'formulir' ? '/export/formulir' : format === 'pdf' ? '/export/pdf' : '/export/csv';
-      const ekstensi = format === 'formulir' ? 'xlsx' : format === 'pdf' ? 'pdf' : 'csv';
-      const namaBerkas = csv
-        ? `ceklist_${dari}_sd_${sampai}.csv`
-        : `formulir_ceklist_${dari}_sd_${sampai}.${ekstensi}`;
+      const alamat = {
+        formulir: '/export/formulir',
+        pdf: '/export/pdf',
+        csv: '/export/csv',
+        foto: '/export/foto',
+      }[format];
+      const ekstensi = format === 'formulir' ? 'xlsx' : format === 'csv' ? 'csv' : 'pdf';
+      const namaBerkas =
+        format === 'foto'
+          ? `foto_peralatan_${dari}_sd_${sampai}.pdf`
+          : csv
+            ? `ceklist_${dari}_sd_${sampai}.csv`
+            : `formulir_ceklist_${dari}_sd_${sampai}.${ekstensi}`;
 
       const res = await api.get(alamat, {
-        params: csv ? { dari, sampai, status, pemisah } : { dari, sampai, status },
+        params: csv
+          ? { dari, sampai, status, pemisah }
+          : format === 'foto'
+            ? { dari, sampai }
+            : { dari, sampai, status },
         responseType: 'blob',
       });
       const url = URL.createObjectURL(res.data);
@@ -75,15 +88,20 @@ export default function Unduh() {
         <option value="pdf">Formulir PDF (.pdf), siap cetak dan dibagikan</option>
         <option value="formulir">Formulir Excel (.xlsx), seperti kertas</option>
         <option value="csv">Data mentah (.csv)</option>
+        <option value="foto">Foto peralatan (.pdf), tabel nama dan foto</option>
       </select>
       <p className="redup">{KETERANGAN[format]}</p>
 
-      <label htmlFor="status">Status persetujuan</label>
-      <select id="status" value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="semua">Semua ceklist</option>
-        <option value="disetujui">Hanya yang sudah disetujui</option>
-        <option value="menunggu">Hanya yang menunggu persetujuan</option>
-      </select>
+      {format !== 'foto' && (
+        <>
+          <label htmlFor="status">Status persetujuan</label>
+          <select id="status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="semua">Semua ceklist</option>
+            <option value="disetujui">Hanya yang sudah disetujui</option>
+            <option value="menunggu">Hanya yang menunggu persetujuan</option>
+          </select>
+        </>
+      )}
 
       <div className="baris">
         <div>
