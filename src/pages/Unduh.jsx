@@ -10,7 +10,7 @@ const KETERANGAN = {
   formulir: 'Satu hari satu lembar, siap dicetak di kertas A4, lengkap dengan tanda tangan. Maksimal 31 hari.',
   pdf: 'Formulir seperti kertas dalam bentuk PDF, mudah dibagikan dan dicetak, lengkap dengan tanda tangan. Maksimal 31 hari.',
   csv: 'Satu baris per alat per hari, dengan kolom status persetujuan. Cocok untuk diolah di spreadsheet.',
-  foto: 'Satu PDF berisi tabel nama peralatan dan fotonya, dikelompokkan per tanggal. Maksimal 31 hari. Foto dihapus otomatis setelah 10 hari.',
+    foto: 'Satu PDF berisi foto peralatan saja, urut tanggal lalu nomor alat, 8 foto per halaman. Maksimal 31 hari. Foto dihapus otomatis setelah 10 hari.',
 };
 
 export default function Unduh() {
@@ -88,7 +88,7 @@ export default function Unduh() {
         <option value="pdf">Formulir PDF (.pdf), siap cetak dan dibagikan</option>
         <option value="formulir">Formulir Excel (.xlsx), seperti kertas</option>
         <option value="csv">Data mentah (.csv)</option>
-        <option value="foto">Foto peralatan (.pdf), tabel nama dan foto</option>
+               <option value="foto">Foto peralatan (.pdf), gambar saja</option>
       </select>
       <p className="redup">{KETERANGAN[format]}</p>
 

@@ -206,7 +206,7 @@ export default function Detail() {
             <FotoAlat
               ceklistId={data.id}
               alat={d}
-              foto={fotoAlat.find((f) => f.peralatan_id === d.peralatan_id) || null}
+                            daftarFoto={fotoAlat.filter((f) => f.peralatan_id === d.peralatan_id)}
               bisaUbah={bisaTambahFoto}
               bisaHapus={bisaHapusFoto}
               onUbah={muatFoto}

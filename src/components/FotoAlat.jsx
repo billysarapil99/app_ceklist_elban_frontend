@@ -2,27 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { siapkanFoto } from '../services/foto';
 
-// Foto satu peralatan pada halaman detail ceklist (1 foto per alat).
-export default function FotoAlat({ ceklistId, alat, foto, bisaUbah, bisaHapus, onUbah }) {
+const MAKS_FOTO = 10;
+
+// Satu foto di daftar, gambar dimuat lewat API karena butuh token
+function FotoItem({ foto, nomor, alat, bisaHapus, onHapus, onGalat }) {
   const [url, setUrl] = useState('');
-  const [sibuk, setSibuk] = useState(false);
-  const [galat, setGalat] = useState('');
   const [yakin, setYakin] = useState(false);
-  const kameraRef = useRef(null);
-  const galeriRef = useRef(null);
-  const fotoId = foto?.id;
-  const fotoWaktu = foto?.dibuat_pada_teks;
 
   useEffect(() => {
-    if (!fotoId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setUrl('');
-      return undefined;
-    }
     let batal = false;
     let objek = '';
     api
-      .get(`/foto-alat/${fotoId}`, { responseType: 'blob' })
+      .get(`/foto-alat/${foto.id}`, { responseType: 'blob' })
       .then((r) => {
         if (batal) return;
         objek = URL.createObjectURL(r.data);
@@ -33,7 +24,54 @@ export default function FotoAlat({ ceklistId, alat, foto, bisaUbah, bisaHapus, o
       batal = true;
       if (objek) URL.revokeObjectURL(objek);
     };
-  }, [fotoId, fotoWaktu]);
+  }, [foto.id]);
+
+  async function hapus() {
+    try {
+      await api.delete(`/foto-alat/${foto.id}`);
+      setYakin(false);
+      onHapus();
+    } catch (err) {
+      onGalat(err.response?.data?.pesan || 'Gagal menghapus foto');
+    }
+  }
+
+  return (
+    <div style={{ width: 160 }}>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer">
+          <img
+            src={url}
+            alt={`Foto ${nomor} alat nomor ${alat.no_urut}`}
+            style={{ width: 160, height: 120, objectFit: 'cover', borderRadius: 8, display: 'block' }}
+          />
+        </a>
+      ) : (
+        <span className="redup">Memuat foto...</span>
+      )}
+      <div className="redup" style={{ fontSize: 12, marginTop: 4 }}>
+        {foto.dibuat_pada_teks}
+      </div>
+      {bisaHapus && (
+        <button
+          type="button"
+          className={`tombol bahaya kecil ${yakin ? 'yakin' : ''}`}
+          onClick={yakin ? hapus : () => setYakin(true)}
+        >
+          {yakin ? 'Ya, hapus' : 'Hapus'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Foto satu peralatan pada halaman detail ceklist (maksimal 10 foto per alat).
+export default function FotoAlat({ ceklistId, alat, daftarFoto, bisaUbah, bisaHapus, onUbah }) {
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState('');
+  const kameraRef = useRef(null);
+  const galeriRef = useRef(null);
+  const penuh = daftarFoto.length >= MAKS_FOTO;
 
   async function pilih(e, sumber) {
     const berkas = e.target.files && e.target.files[0];
@@ -55,37 +93,23 @@ export default function FotoAlat({ ceklistId, alat, foto, bisaUbah, bisaHapus, o
     }
   }
 
-  async function hapus() {
-    setGalat('');
-    try {
-      await api.delete(`/foto-alat/${fotoId}`);
-      setYakin(false);
-      onUbah();
-    } catch (err) {
-      setGalat(err.response?.data?.pesan || 'Gagal menghapus foto');
-    }
-  }
-
-  if (!foto && !bisaUbah) return null;
+  if (daftarFoto.length === 0 && !bisaUbah) return null;
 
   return (
     <div style={{ gridColumn: '1 / -1' }}>
-      {foto && (
-        <div style={{ marginBottom: 8 }}>
-          {url ? (
-            <a href={url} target="_blank" rel="noreferrer">
-              <img
-                src={url}
-                alt={`Foto alat nomor ${alat.no_urut}`}
-                style={{ width: '100%', maxWidth: 360, borderRadius: 8, display: 'block' }}
-              />
-            </a>
-          ) : (
-            <span className="redup">Memuat foto...</span>
-          )}
-          <div className="redup" style={{ fontSize: 13, marginTop: 4 }}>
-            {foto.dibuat_pada_teks}
-          </div>
+      {daftarFoto.length > 0 && (
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+          {daftarFoto.map((f, i) => (
+            <FotoItem
+              key={f.id}
+              foto={f}
+              nomor={i + 1}
+              alat={alat}
+              bisaHapus={bisaHapus}
+              onHapus={onUbah}
+              onGalat={setGalat}
+            />
+          ))}
         </div>
       )}
 
@@ -94,19 +118,22 @@ export default function FotoAlat({ ceklistId, alat, foto, bisaUbah, bisaHapus, o
           <button
             type="button"
             className="tombol kecil"
-            disabled={sibuk}
+            disabled={sibuk || penuh}
             onClick={() => kameraRef.current?.click()}
           >
-            {foto ? 'Foto ulang' : 'Ambil foto'}
+            Ambil foto
           </button>
           <button
             type="button"
             className="tombol sekunder kecil"
-            disabled={sibuk}
+            disabled={sibuk || penuh}
             onClick={() => galeriRef.current?.click()}
           >
             Galeri
           </button>
+          <span className="redup" style={{ fontSize: 13 }}>
+            {daftarFoto.length}/{MAKS_FOTO}
+          </span>
           <input
             ref={kameraRef}
             type="file"
@@ -122,18 +149,6 @@ export default function FotoAlat({ ceklistId, alat, foto, bisaUbah, bisaHapus, o
             hidden
             onChange={(e) => pilih(e, 'galeri')}
           />
-        </div>
-      )}
-
-      {foto && bisaHapus && (
-        <div className="tumpuk">
-          <button
-            type="button"
-            className={`tombol bahaya kecil ${yakin ? 'yakin' : ''}`}
-            onClick={yakin ? hapus : () => setYakin(true)}
-          >
-            {yakin ? 'Ya, hapus' : 'Hapus foto'}
-          </button>
         </div>
       )}
 
