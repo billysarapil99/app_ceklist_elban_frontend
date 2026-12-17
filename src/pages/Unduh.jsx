@@ -10,7 +10,20 @@ const KETERANGAN = {
   formulir: 'Satu hari satu lembar, siap dicetak di kertas A4, lengkap dengan tanda tangan. Maksimal 31 hari.',
   pdf: 'Formulir seperti kertas dalam bentuk PDF, mudah dibagikan dan dicetak, lengkap dengan tanda tangan. Maksimal 31 hari.',
   csv: 'Satu baris per alat per hari, dengan kolom status persetujuan. Cocok untuk diolah di spreadsheet.',
-    foto: 'Satu PDF berisi foto peralatan saja, urut tanggal lalu nomor alat, 8 foto per halaman. Maksimal 31 hari. Foto dihapus otomatis setelah 10 hari.',
+  foto: 'Satu PDF berisi foto peralatan saja, urut tanggal lalu nomor alat, 8 foto per halaman. Maksimal 31 hari. Foto dihapus otomatis setelah 10 hari.',
+  fkpdf:
+    'Ceklist Faskampen: satu lembar per peralatan per hari, seperti kertas, lengkap dengan tanda tangan. Maksimal 31 hari.',
+  fkexcel:
+    'Ceklist Faskampen dalam Excel: lembar Ringkasan (satu baris per ceklist) dan lembar Rincian (tiap kegiatan). Maksimal 366 hari.',
+};
+
+const ALAMAT = {
+  formulir: '/export/formulir',
+  pdf: '/export/pdf',
+  csv: '/export/csv',
+  foto: '/export/foto',
+  fkpdf: '/fk/export/pdf',
+  fkexcel: '/fk/export/excel',
 };
 
 export default function Unduh() {
@@ -29,21 +42,16 @@ export default function Unduh() {
     setMemuat(true);
     try {
       const csv = format === 'csv';
-      const alamat = {
-        formulir: '/export/formulir',
-        pdf: '/export/pdf',
-        csv: '/export/csv',
-        foto: '/export/foto',
+      const namaBerkas = {
+        formulir: `formulir_ceklist_${dari}_sd_${sampai}.xlsx`,
+        pdf: `formulir_ceklist_${dari}_sd_${sampai}.pdf`,
+        csv: `ceklist_${dari}_sd_${sampai}.csv`,
+        foto: `foto_peralatan_${dari}_sd_${sampai}.pdf`,
+        fkpdf: `ceklist_faskampen_${dari}_sd_${sampai}.pdf`,
+        fkexcel: `ceklist_faskampen_${dari}_sd_${sampai}.xlsx`,
       }[format];
-      const ekstensi = format === 'formulir' ? 'xlsx' : format === 'csv' ? 'csv' : 'pdf';
-      const namaBerkas =
-        format === 'foto'
-          ? `foto_peralatan_${dari}_sd_${sampai}.pdf`
-          : csv
-            ? `ceklist_${dari}_sd_${sampai}.csv`
-            : `formulir_ceklist_${dari}_sd_${sampai}.${ekstensi}`;
 
-      const res = await api.get(alamat, {
+      const res = await api.get(ALAMAT[format], {
         params: csv
           ? { dari, sampai, status, pemisah }
           : format === 'foto'
@@ -85,10 +93,16 @@ export default function Unduh() {
 
       <label htmlFor="format">Format file</label>
       <select id="format" value={format} onChange={(e) => setFormat(e.target.value)}>
-        <option value="pdf">Formulir PDF (.pdf), siap cetak dan dibagikan</option>
-        <option value="formulir">Formulir Excel (.xlsx), seperti kertas</option>
-        <option value="csv">Data mentah (.csv)</option>
-               <option value="foto">Foto peralatan (.pdf), gambar saja</option>
+        <optgroup label="Ceklist harian (64 alat)">
+          <option value="pdf">Formulir PDF (.pdf), siap cetak dan dibagikan</option>
+          <option value="formulir">Formulir Excel (.xlsx), seperti kertas</option>
+          <option value="csv">Data mentah (.csv)</option>
+          <option value="foto">Foto peralatan (.pdf), gambar saja</option>
+        </optgroup>
+        <optgroup label="Ceklist Faskampen">
+          <option value="fkpdf">Faskampen PDF (.pdf), seperti kertas</option>
+          <option value="fkexcel">Faskampen Excel (.xlsx), ringkasan dan rincian</option>
+        </optgroup>
       </select>
       <p className="redup">{KETERANGAN[format]}</p>
 

@@ -1,0 +1,56 @@
+/* ===== SIDEBAR KIRI ===== */
+.rangka { min-height: 100vh; }
+.isi-utama { min-width: 0; }
+
+.bar-mobil {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px; color: #fff;
+  background: linear-gradient(135deg, #061a30, #0a2540 55%, #0f3a66);
+}
+.tombol-menu {
+  background: transparent; border: 1px solid var(--navy-garis); color: #fff;
+  border-radius: 8px; padding: 6px 12px; font-size: 20px; line-height: 1; cursor: pointer;
+}
+
+.sisi {
+  position: fixed; top: 0; bottom: 0; left: 0; width: 260px; z-index: 40;
+  display: flex; flex-direction: column; overflow-y: auto;
+  background: linear-gradient(180deg, #061a30, #0a2540 60%, #0f3a66);
+  color: #fff; transform: translateX(-100%); transition: transform 0.2s ease;
+}
+.sisi.terbuka { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.5); }
+.sisi-latar { position: fixed; inset: 0; z-index: 30; background: rgba(6, 26, 48, 0.55); }
+
+.sisi-kepala { padding: 18px 16px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.sisi-menu { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 16px; flex: 1; }
+.sisi-grup {
+  padding: 14px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #7f98b3;
+}
+.sisi-tautan {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
+  color: #c3d3e3; text-decoration: none; font-weight: 700; font-size: 15px;
+  border-left: 3px solid transparent; transition: background-color 0.12s, color 0.12s;
+}
+.sisi-tautan:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.sisi-tautan.aktif {
+  background: rgba(91, 163, 230, 0.18); color: #fff; border-left-color: var(--langit);
+  box-shadow: inset 0 0 18px -10px var(--cahaya);
+}
+.sisi-bawah {
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.sisi-nama { font-size: 13px; color: #a8bbcf; }
+.sisi-nama strong { display: block; color: #fff; font-size: 16px; }
+
+@media (min-width: 860px) {
+  .bar-mobil, .sisi-latar { display: none; }
+  .sisi { transform: none; box-shadow: none; border-right: 1px solid rgba(91, 163, 230, 0.25); }
+  .isi-utama { margin-left: 260px; }
+}
+@media print {
+  .sisi, .bar-mobil, .sisi-latar { display: none !important; }
+  .isi-utama { margin-left: 0; }
+}

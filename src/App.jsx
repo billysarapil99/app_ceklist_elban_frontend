@@ -11,6 +11,11 @@ import Kelola from './pages/Kelola';
 import Log from './pages/Log';
 import GantiPassword from './pages/GantiPassword';
 import PinPersetujuan from './pages/PinPersetujuan';
+import FkRiwayat from './pages/FkRiwayat';
+import FkForm from './pages/FkForm';
+import FkDetail from './pages/FkDetail';
+import FkDashboard from './pages/FkDashboard';
+import HrDashboard from './pages/HrDashboard';
 
 function Dilindungi({ children }) {
   if (!localStorage.getItem('token')) return <Navigate to="/login" replace />;
@@ -19,7 +24,8 @@ function Dilindungi({ children }) {
 
 function HanyaPeran({ peran, children }) {
   const pengguna = JSON.parse(localStorage.getItem('pengguna') || '{}');
-  return pengguna.peran === peran ? children : <Navigate to="/" replace />;
+  const boleh = Array.isArray(peran) ? peran.includes(pengguna.peran) : pengguna.peran === peran;
+  return boleh ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -28,6 +34,16 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<Dilindungi><Beranda /></Dilindungi>} />
+        <Route
+          path="/hr/dashboard"
+          element={
+            <Dilindungi>
+              <HanyaPeran peran={['operator', 'pembimbing']}>
+                <HrDashboard />
+              </HanyaPeran>
+            </Dilindungi>
+          }
+        />
         <Route
           path="/ceklist/baru"
           element={
@@ -40,6 +56,28 @@ export default function App() {
         />
         <Route path="/ceklist/:id" element={<Dilindungi><Detail /></Dilindungi>} />
         <Route path="/riwayat" element={<Dilindungi><Riwayat /></Dilindungi>} />
+        <Route
+          path="/fk/dashboard"
+          element={
+            <Dilindungi>
+              <HanyaPeran peran={['operator', 'pembimbing']}>
+                <FkDashboard />
+              </HanyaPeran>
+            </Dilindungi>
+          }
+        />
+        <Route path="/fk" element={<Dilindungi><FkRiwayat /></Dilindungi>} />
+        <Route
+          path="/fk/baru"
+          element={
+            <Dilindungi>
+              <HanyaPeran peran="operator">
+                <FkForm />
+              </HanyaPeran>
+            </Dilindungi>
+          }
+        />
+        <Route path="/fk/:id" element={<Dilindungi><FkDetail /></Dilindungi>} />
         <Route path="/tanda-tangan" element={<Dilindungi><TandaTangan /></Dilindungi>} />
         <Route path="/unduh" element={<Dilindungi><Unduh /></Dilindungi>} />
         <Route
